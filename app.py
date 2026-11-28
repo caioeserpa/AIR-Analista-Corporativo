@@ -1,8 +1,24 @@
 import logging
+import os
+from pathlib import Path
+import sys
 import time
 import uuid
 
 import streamlit as st
+
+# Garante que `src/` esteja no sys.path em deploys via requirements.txt (ex.: Streamlit Cloud)
+_SRC_DIR = str(Path(__file__).resolve().parent / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
+# Sincroniza Streamlit Cloud Secrets (st.secrets) com os.environ antes de carregar config.py
+try:
+    for _key, _value in st.secrets.items():
+        if isinstance(_value, (str, int, float, bool)) and _key not in os.environ:
+            os.environ[_key] = str(_value)
+except Exception:
+    pass
 
 from assistente_corporativo.auth import (
     AuthenticatedUser,

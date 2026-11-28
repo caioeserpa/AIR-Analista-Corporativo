@@ -1,0 +1,14 @@
+# Dependências enxutas para deploy em nuvem (Streamlit Community Cloud)
+# Mantém o container abaixo do limite de 1 GB de RAM (sem torch/sentence-transformers/ragas).
+# Para desenvolvimento local completo com Cross-Encoder e RAGAS, utilize `uv sync` (pyproject.toml).
+streamlit>=1.41.0
+langgraph>=0.2.0
+langchain-core>=0.3.0
+langchain-google-genai>=2.0.0
+langchain-anthropic>=0.3.0
+langchain-ollama>=0.2.0
+langchain-postgres>=0.0.12
+psycopg[binary]>=3.2.0
+pydantic>=2.9.0
+python-dotenv>=1.0.1
+langfuse>=2.50.0
