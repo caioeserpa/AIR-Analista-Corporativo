@@ -4,9 +4,10 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# Carrega variáveis do arquivo .env localizado na raiz do projeto
+# Carrega variáveis do arquivo .env localizado na raiz do projeto (sem sobrescrever
+# variáveis passadas explicitamente no shell ou via Streamlit Secrets)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(PROJECT_ROOT / ".env", override=True)
+load_dotenv(PROJECT_ROOT / ".env", override=False)
 
 VALID_LLM_PROVIDERS = ("ollama", "gemini", "claude")
 VALID_EMBEDDING_PROVIDERS = ("ollama", "gemini")
