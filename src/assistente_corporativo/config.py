@@ -32,6 +32,16 @@ def _require_env(name: str) -> str:
     return value
 
 
+def _normalize_database_url(url: str) -> str:
+    """Garante que a URL do PostgreSQL use o driver psycopg v3 (`postgresql+psycopg://`)."""
+    cleaned = url.strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql+psycopg://" + cleaned.removeprefix("postgres://")
+    if cleaned.startswith("postgresql://"):
+        return "postgresql+psycopg://" + cleaned.removeprefix("postgresql://")
+    return cleaned
+
+
 def _parse_bool(name: str, default: bool) -> bool:
     raw = os.getenv(name)
     if raw is None or not raw.strip():
@@ -138,7 +148,7 @@ def load_settings() -> Settings:
         ).strip(),
         google_api_key=google_api_key,
         anthropic_api_key=anthropic_api_key,
-        database_url=_require_env("DATABASE_URL"),
+        database_url=_normalize_database_url(_require_env("DATABASE_URL")),
         collection_name=os.getenv("COLLECTION_NAME", "politica_viagens").strip(),
         top_k=top_k,
         retrieve_top_k=retrieve_top_k,
