@@ -32,6 +32,13 @@ def _require_env(name: str) -> str:
     return value
 
 
+def _parse_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on", "sim"}
+
+
 @dataclass(frozen=True)
 class Settings:
     # Provedores (padrão: ollama)
@@ -52,9 +59,28 @@ class Settings:
     database_url: str
     collection_name: str
     top_k: int
+    retrieve_top_k: int
     chunks_dir: Path
+
+    # Requisitos adicionais (Reranking, Grading, Rewrite, Verification)
+    enable_rerank: bool
+    rerank_model: str
     rerank_top_n: int
+    rerank_score_threshold: float
+    enable_grading: bool
+    enable_verification: bool
     max_retries: int
+
+    # Observabilidade (Langfuse + Telemetria local JSONL)
+    enable_langfuse: bool
+    langfuse_public_key: str | None
+    langfuse_secret_key: str | None
+    langfuse_host: str
+    telemetry_file: Path
+
+    # Autenticação corporativa (local | oidc | disabled)
+    auth_mode: str
+    corp_allowed_domain: str | None
 
 
 def load_settings() -> Settings:
@@ -98,6 +124,9 @@ def load_settings() -> Settings:
     if not chunks_dir.is_absolute():
         chunks_dir = PROJECT_ROOT / chunks_dir
 
+    top_k = int(os.getenv("TOP_K", "4"))
+    retrieve_top_k = int(os.getenv("RETRIEVE_TOP_K", str(max(top_k * 2, 8))))
+
     return Settings(
         llm_provider=llm_provider,
         embedding_provider=embedding_provider,
@@ -111,10 +140,30 @@ def load_settings() -> Settings:
         anthropic_api_key=anthropic_api_key,
         database_url=_require_env("DATABASE_URL"),
         collection_name=os.getenv("COLLECTION_NAME", "politica_viagens").strip(),
-        top_k=int(os.getenv("TOP_K", "4")),
+        top_k=top_k,
+        retrieve_top_k=retrieve_top_k,
         chunks_dir=chunks_dir,
+        enable_rerank=_parse_bool("ENABLE_RERANK", True),
+        rerank_model=os.getenv(
+            "RERANK_MODEL", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+        ).strip(),
         rerank_top_n=int(os.getenv("RERANK_TOP_N", "3")),
+        rerank_score_threshold=float(os.getenv("RERANK_SCORE_THRESHOLD", "-2.0")),
+        enable_grading=_parse_bool("ENABLE_GRADING", True),
+        enable_verification=_parse_bool("ENABLE_VERIFICATION", True),
         max_retries=int(os.getenv("MAX_RETRIES", "2")),
+        enable_langfuse=_parse_bool("ENABLE_LANGFUSE", False),
+        langfuse_public_key=os.getenv("LANGFUSE_PUBLIC_KEY", "").strip() or None,
+        langfuse_secret_key=os.getenv("LANGFUSE_SECRET_KEY", "").strip() or None,
+        langfuse_host=os.getenv(
+            "LANGFUSE_HOST", "https://cloud.langfuse.com"
+        ).strip(),
+        telemetry_file=Path(
+            os.getenv("TELEMETRY_FILE", "logs/telemetry.jsonl").strip()
+        ),
+        auth_mode=os.getenv("AUTH_MODE", "local").strip().lower(),
+        corp_allowed_domain=os.getenv("CORP_ALLOWED_DOMAIN", "empresa.com").strip()
+        or None,
     )
 
 
