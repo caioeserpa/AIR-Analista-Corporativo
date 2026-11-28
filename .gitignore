@@ -3,4 +3,6 @@
 __pycache__/
 *.pyc
 data/
+logs/
 .DS_Store
+._*
