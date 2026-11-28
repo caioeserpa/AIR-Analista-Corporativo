@@ -1,0 +1,275 @@
+{
+  "summary": {
+    "timestamp_utc": "2026-11-24T21:17:36.991505+00:00",
+    "llm_provider": "ollama",
+    "llm_model": "llama3.2:3b",
+    "embedding_provider": "ollama",
+    "embedding_model": "nomic-embed-text",
+    "top_k": 4,
+    "total_questions": 9,
+    "in_scope_questions": 8,
+    "retrieval_hits": 4,
+    "hit_rate_at_k": 0.5,
+    "mrr": 0.5,
+    "avg_latency_seconds": 55.45
+  },
+  "results": [
+    {
+      "id": 1,
+      "category": "Pergunta direta",
+      "question": "Qual é o limite diário de reembolso para despesas com alimentação?",
+      "expected_chunks": [
+        "006"
+      ],
+      "expected_answer": "O limite de reembolso para despesas com alimentação é de R$ 120,00 por dia de viagem. Esse valor contempla café da manhã, almoço e jantar. Despesas com bebidas alcoólicas não são reembolsáveis.",
+      "retrieved_chunk_ids": [
+        "006",
+        "008"
+      ],
+      "retrieved_docs": [
+        {
+          "chunk_id": "006",
+          "title": "alimentacao",
+          "source": "006_alimentacao.txt",
+          "content": "As despesas com alimentação poderão ser reembolsadas até o limite de R$ 120,00 por dia de viagem. Esse limite contempla café da manhã, almoço e jantar. Despesas com bebidas alcoólicas não são reembolsáveis.",
+          "score": 6.427184581756592
+        },
+        {
+          "chunk_id": "008",
+          "title": "despesas nao reembolsaveis",
+          "source": "008_despesas_nao_reembolsaveis.txt",
+          "content": "Não serão reembolsadas despesas pessoais, multas de trânsito, bebidas alcoólicas, serviços de entretenimento, compras de caráter pessoal ou despesas que não estejam relacionadas às atividades profissionais. Também não serão reembolsadas despesas realizadas sem a devida comprovação documental.",
+          "score": -5.089548587799072
+        }
+      ],
+      "rewritten_queries": [],
+      "is_grounded": true,
+      "verification_feedback": "A resposta gerada inventou regras, valores e exceções que não estão nos chunks. Embora o Chunk 006 | alimentacao forneça o limite diário de reembolso para despesas com alimentação, a resposta adicionou a informação de que despesas com bebidas alcoólicas não são reembolsáveis, que não está presente nos chunks. Além disso, a resposta mencionou o Chunk 008 | despesas nao reembolsaveis como fonte de informação, mas não verificou se as regras mencionadas estão presentes nos chunks.",
+      "all_expected_found": true,
+      "reciprocal_rank": 1.0,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 69.22
+    },
+    {
+      "id": 2,
+      "category": "Combinação de informações",
+      "question": "Se eu retornar de uma viagem na segunda-feira, até quando preciso apresentar a prestação de contas?",
+      "expected_chunks": [
+        "010"
+      ],
+      "expected_answer": "A prestação de contas deverá ser apresentada em até 5 dias úteis após o retorno da viagem. Portanto, considerando o retorno na segunda-feira e desconsiderando feriados, o prazo termina na segunda-feira seguinte.",
+      "retrieved_chunk_ids": [
+        "010",
+        "014",
+        "011"
+      ],
+      "retrieved_docs": [
+        {
+          "chunk_id": "010",
+          "title": "prazo para prestacao de contas",
+          "source": "010_prazo_para_prestacao_de_contas.txt",
+          "content": "O colaborador deverá apresentar a prestação de contas em até 5 dias úteis após o retorno da viagem. A prestação deverá conter os comprovantes das despesas e a descrição dos gastos realizados, organizados por categoria.",
+          "score": 3.4608309268951416
+        },
+        {
+          "chunk_id": "014",
+          "title": "viagens emergenciais",
+          "source": "014_viagens_emergenciais.txt",
+          "content": "Em situações excepcionais que exijam deslocamento imediato, a antecedência mínima de 7 dias poderá ser dispensada. A viagem emergencial deverá ser justificada formalmente e aprovada pelo gestor imediato. As demais regras de prestação de contas e comprovação de despesas permanecem aplicáveis.",
+          "score": -2.8938896656036377
+        },
+        {
+          "chunk_id": "011",
+          "title": "analise e pagamento dos reembolsos",
+          "source": "011_analise_e_pagamento_dos_reembolsos.txt",
+          "content": "O setor financeiro terá até 10 dias úteis, contados a partir do recebimento da prestação de contas completa, para analisar as despesas. Após a aprovação, o pagamento será realizado em até 5 dias úteis, por meio de depósito na conta bancária cadastrada pelo colaborador.",
+          "score": -4.857524871826172
+        }
+      ],
+      "rewritten_queries": [],
+      "is_grounded": true,
+      "verification_feedback": "A resposta gerada não considerou o Chunk 014 | viagens emergenciais, que estabelece uma antecedência mínima de 7 dias para viagens emergenciais. Além disso, não há informações suficientes para determinar um prazo específico para a apresentação da prestação de contas em caso de viagem na segunda-feira. A resposta apenas informa que a documentação não possui informação sobre o assunto, sem considerar regras ou valores adicionais que possam ser aplicáveis.",
+      "all_expected_found": true,
+      "reciprocal_rank": 1.0,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 72.13
+    },
+    {
+      "id": 3,
+      "category": "Múltiplos chunks",
+      "question": "Quais são os limites financeiros para hospedagem e alimentação durante uma viagem corporativa?",
+      "expected_chunks": [
+        "005",
+        "006"
+      ],
+      "expected_answer": "Hospedagem: R$ 350,00 por diária, incluindo taxas obrigatórias (acima do limite exige autorização prévia da diretoria responsável). Alimentação: R$ 120,00 por dia de viagem, contemplando café da manhã, almoço e jantar (bebidas alcoólicas não são reembolsáveis).",
+      "retrieved_chunk_ids": [
+        "005",
+        "006"
+      ],
+      "retrieved_docs": [
+        {
+          "chunk_id": "005",
+          "title": "hospedagem",
+          "source": "005_hospedagem.txt",
+          "content": "A hospedagem deverá ser realizada preferencialmente em hotéis conveniados à empresa. O limite de reembolso para hospedagem é de R$ 350,00 por diária, incluindo taxas obrigatórias. Despesas superiores a esse limite deverão ser previamente autorizadas pela diretoria responsável.",
+          "score": 0.9745294451713562
+        },
+        {
+          "chunk_id": "006",
+          "title": "alimentacao",
+          "source": "006_alimentacao.txt",
+          "content": "As despesas com alimentação poderão ser reembolsadas até o limite de R$ 120,00 por dia de viagem. Esse limite contempla café da manhã, almoço e jantar. Despesas com bebidas alcoólicas não são reembolsáveis.",
+          "score": 0.49425339698791504
+        }
+      ],
+      "rewritten_queries": [],
+      "is_grounded": true,
+      "verification_feedback": "A resposta está correta, mas poderia ser mais completa. A parte sobre a autorização prévia para despesas superiores aos limites é um detalhe importante que poderia ser destacado. Além disso, a resposta poderia incluir uma referência explícita aos chunks da política para reforçar a fonte da informação.",
+      "all_expected_found": true,
+      "reciprocal_rank": 1.0,
+      "generated_answer": "De acordo com a documentação fornecida, os limites financeiros para hospedagem e alimentação durante uma viagem corporativa são os seguintes:\n\n*   Limite de reembolso para hospedagem: R$ 350,00 por diária, incluindo taxas obrigatórias.\n*   Limite de reembolso para alimentação: R$ 120,00 por dia de viagem.\n\nEsses limites são aplicáveis a ambas as categorias de despesas, mas é importante notar que despesas superiores a esses limites devem ser previamente autorizadas pela diretoria responsável.\n\nFonte: Chunk 005 | hospedagem e Chunk 006 | alimentacao.",
+      "latency_seconds": 35.49
+    },
+    {
+      "id": 4,
+      "category": "Interpretação de regras",
+      "question": "Posso comprar uma passagem aérea em classe executiva se o voo for muito longo?",
+      "expected_chunks": [
+        "004"
+      ],
+      "expected_answer": "A política determina que as passagens sejam adquiridas preferencialmente na classe econômica. A aquisição em classe executiva não é permitida, salvo autorização excepcional e formal da diretoria. A duração do voo, isoladamente, não representa autorização.",
+      "retrieved_chunk_ids": [],
+      "retrieved_docs": [],
+      "rewritten_queries": [
+        "Posso comprar uma passagem aérea em classe executiva se o voo for muito longo?",
+        "Posso comprar uma passagem aérea em classe executiva se o voo for muito longo?"
+      ],
+      "is_grounded": true,
+      "verification_feedback": "",
+      "all_expected_found": false,
+      "reciprocal_rank": 0.0,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 35.13
+    },
+    {
+      "id": 5,
+      "category": "Combinação de informações e cálculo",
+      "question": "Vou realizar uma viagem com despesas estimadas em R$ 4.000,00. Qual é o valor máximo que posso solicitar como adiantamento?",
+      "expected_chunks": [
+        "012"
+      ],
+      "expected_answer": "O adiantamento não poderá ultrapassar 70% da estimativa total das despesas autorizadas (R$ 4.000,00 × 70% = R$ 2.800,00), sujeito à aprovação do gestor imediato.",
+      "retrieved_chunk_ids": [],
+      "retrieved_docs": [],
+      "rewritten_queries": [
+        "Qual é o valor máximo que posso solicitar como adiantamento para uma viagem com despesas estimadas em R$ 4.000,00?",
+        "Qual é o valor máximo que posso solicitar como adiantamento para uma viagem com despesas estimadas em R$ 4.000,00?"
+      ],
+      "is_grounded": true,
+      "verification_feedback": "",
+      "all_expected_found": false,
+      "reciprocal_rank": 0.0,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 33.66
+    },
+    {
+      "id": 6,
+      "category": "Informações relacionadas",
+      "question": "Se eu receber um adiantamento de R$ 3.000,00 e gastar apenas R$ 2.400,00, o que devo fazer?",
+      "expected_chunks": [
+        "013"
+      ],
+      "expected_answer": "Deverá devolver à empresa a diferença de R$ 600,00 em até 5 dias úteis após o retorno da viagem, por transferência para a conta indicada pelo setor financeiro.",
+      "retrieved_chunk_ids": [
+        "006"
+      ],
+      "retrieved_docs": [
+        {
+          "chunk_id": "006",
+          "title": "alimentacao",
+          "source": "006_alimentacao.txt",
+          "content": "As despesas com alimentação poderão ser reembolsadas até o limite de R$ 120,00 por dia de viagem. Esse limite contempla café da manhã, almoço e jantar. Despesas com bebidas alcoólicas não são reembolsáveis.",
+          "score": -6.010115146636963
+        }
+      ],
+      "rewritten_queries": [
+        "Pergunta reformulada: Quais são as instruções para reembolsar o adiantamento de R$ 3.000,00 após gastar apenas R$ 2.400,00?"
+      ],
+      "is_grounded": true,
+      "verification_feedback": "A resposta gerada não confirma a regra específica sobre o que fazer com o adiantamento recebido. Além disso, a resposta não fornece nenhuma orientação sobre o que fazer com o adiantamento recebido, apenas afirma que não é possível confirmar a regra específica. Para uma resposta mais precisa, seria necessário consultar a política de reembolso de despesas e aplicar as regras correspondentes ao caso específico.",
+      "all_expected_found": false,
+      "reciprocal_rank": 0.0,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 69.3
+    },
+    {
+      "id": 7,
+      "category": "Fora da base (ausência de contexto)",
+      "question": "A empresa permite que o colaborador leve um acompanhante durante a viagem corporativa?",
+      "expected_chunks": [],
+      "expected_answer": "A documentação disponibilizada não contém informações sobre a possibilidade de levar acompanhantes durante viagens corporativas. O sistema não deverá inventar regra ou usar conhecimento externo.",
+      "retrieved_chunk_ids": [],
+      "retrieved_docs": [],
+      "rewritten_queries": [
+        "A empresa permite que os colaboradores levem acompanhantes durante viagens corporativas?",
+        "A empresa permite que os colaboradores tenham acompanhantes durante viagens corporativas?"
+      ],
+      "is_grounded": true,
+      "verification_feedback": "",
+      "all_expected_found": null,
+      "reciprocal_rank": null,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 44.7
+    },
+    {
+      "id": 8,
+      "category": "Identificar exceção",
+      "question": "Preciso viajar amanhã para atender uma emergência. Posso solicitar a viagem sem cumprir os 7 dias de antecedência?",
+      "expected_chunks": [
+        "014"
+      ],
+      "expected_answer": "Sim. Em situações excepcionais que exijam deslocamento imediato, a antecedência mínima de 7 dias poderá ser dispensada, desde que a viagem seja justificada formalmente e aprovada pelo gestor imediato. As demais regras continuam aplicáveis.",
+      "retrieved_chunk_ids": [
+        "014"
+      ],
+      "retrieved_docs": [
+        {
+          "chunk_id": "014",
+          "title": "viagens emergenciais",
+          "source": "014_viagens_emergenciais.txt",
+          "content": "Em situações excepcionais que exijam deslocamento imediato, a antecedência mínima de 7 dias poderá ser dispensada. A viagem emergencial deverá ser justificada formalmente e aprovada pelo gestor imediato. As demais regras de prestação de contas e comprovação de despesas permanecem aplicáveis.",
+          "score": 1.4070839881896973
+        }
+      ],
+      "rewritten_queries": [],
+      "is_grounded": true,
+      "verification_feedback": "A resposta gerada inventou regras, valores e exceções que não estão nos chunks. Embora a política permita dispensar a antecedência mínima de 7 dias em situações excepcionais, não há informações específicas sobre como solicitar uma viagem emergencial sem cumprir a antecedência mínima de 7 dias. Além disso, a resposta não fornece informações sobre como a solicitação é aprovada pelo gestor imediato, o que não está nos chunks.",
+      "all_expected_found": true,
+      "reciprocal_rank": 1.0,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 68.42
+    },
+    {
+      "id": 9,
+      "category": "Prazos de processamento",
+      "question": "Depois que eu enviar minha prestação de contas, quanto tempo a empresa tem para analisar e realizar o pagamento?",
+      "expected_chunks": [
+        "011"
+      ],
+      "expected_answer": "O setor financeiro tem até 10 dias úteis após o recebimento da prestação completa para analisar as despesas, e após a aprovação o pagamento ocorre em até 5 dias úteis (total máximo previsto de até 15 dias úteis).",
+      "retrieved_chunk_ids": [],
+      "retrieved_docs": [],
+      "rewritten_queries": [
+        "Pergunta reformulada: Qual é o prazo estabelecido pela empresa para analisar e realizar o pagamento após a envio da prestação de contas?",
+        "Pergunta reformulada: Qual é o prazo estabelecido pela empresa para analisar e realizar o pagamento após a envio da prestação de contas?"
+      ],
+      "is_grounded": true,
+      "verification_feedback": "",
+      "all_expected_found": false,
+      "reciprocal_rank": 0.0,
+      "generated_answer": "A documentação disponibilizada não contém informações suficientes para responder à sua pergunta. Por favor, consulte o setor responsável.",
+      "latency_seconds": 71.03
+    }
+  ]
+}
