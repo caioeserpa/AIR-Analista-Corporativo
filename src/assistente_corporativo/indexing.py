@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 import re
 
@@ -124,28 +125,59 @@ def get_embeddings(
     raise ValueError(f"Provedor de embeddings não suportado: '{selected_provider}'.")
 
 
-def get_vector_store(
-    collection_name: str | None = None,
-    embedding_provider: str | None = None,
-    embedding_model: str | None = None,
-    pre_delete_collection: bool = False,
+@lru_cache(maxsize=8)
+def _get_cached_vector_store(
+    resolved_collection: str,
+    embedding_provider: str | None,
+    embedding_model: str | None,
 ) -> PGVector:
-    """Retorna a instância do banco vetorial PGVector conectada ao PostgreSQL."""
     embeddings = get_embeddings(
         provider=embedding_provider,
         model=embedding_model,
-    )
-    resolved_collection = resolve_collection_name(
-        collection_name=collection_name,
-        embedding_provider=embedding_provider,
-        embedding_model=embedding_model,
     )
     return PGVector(
         embeddings=embeddings,
         collection_name=resolved_collection,
         connection=settings.database_url,
         use_jsonb=True,
-        pre_delete_collection=pre_delete_collection,
+        pre_delete_collection=False,
+    )
+
+
+def get_vector_store(
+    collection_name: str | None = None,
+    embedding_provider: str | None = None,
+    embedding_model: str | None = None,
+    pre_delete_collection: bool = False,
+) -> PGVector:
+    """Retorna a instância do banco vetorial PGVector conectada ao PostgreSQL.
+
+    Quando `pre_delete_collection=False`, reutiliza uma instância em cache para
+    evitar recriar pools SQLAlchemy a cada consulta.
+    """
+    resolved_collection = resolve_collection_name(
+        collection_name=collection_name,
+        embedding_provider=embedding_provider,
+        embedding_model=embedding_model,
+    )
+    if not pre_delete_collection:
+        return _get_cached_vector_store(
+            resolved_collection=resolved_collection,
+            embedding_provider=embedding_provider,
+            embedding_model=embedding_model,
+        )
+
+    _get_cached_vector_store.cache_clear()
+    embeddings = get_embeddings(
+        provider=embedding_provider,
+        model=embedding_model,
+    )
+    return PGVector(
+        embeddings=embeddings,
+        collection_name=resolved_collection,
+        connection=settings.database_url,
+        use_jsonb=True,
+        pre_delete_collection=True,
     )
 
 
