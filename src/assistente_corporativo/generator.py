@@ -119,11 +119,14 @@ def generate_answer(
     provider: str | None = None,
     model: str | None = None,
     stream: bool = False,
+    feedback: str | None = None,
 ) -> str:
     """Gera a resposta fundamentada exclusivamente nos chunks recuperados.
 
     Quando `stream=True`, imprime a resposta em tempo real conforme o modelo gera
     os tokens e ainda retorna o texto completo ao final.
+    Quando `feedback` é fornecido (retentativa após verificação), instrui o modelo
+    a corrigir a resposta anterior removendo qualquer afirmação não fundamentada.
     """
     cleaned_question = question.strip()
     if not cleaned_question:
@@ -138,14 +141,21 @@ def generate_answer(
         return NO_CONTEXT_RESPONSE
 
     context = format_context(chunks)
+    human_content = (
+        f"Contexto da política de viagens corporativas:\n\n{context}\n\n"
+        f"Pergunta do colaborador:\n{cleaned_question}"
+    )
+    if feedback:
+        human_content += (
+            f"\n\nATENÇÃO (correção obrigatória): a resposta anterior apresentou "
+            f"problemas de fundamentação: {feedback}\n"
+            f"Reescreva a resposta usando EXCLUSIVAMENTE o que está escrito no "
+            f"contexto acima, sem adicionar suposições."
+        )
+
     messages = [
         SystemMessage(content=SYSTEM_PROMPT),
-        HumanMessage(
-            content=(
-                f"Contexto da política de viagens corporativas:\n\n{context}\n\n"
-                f"Pergunta do colaborador:\n{cleaned_question}"
-            )
-        ),
+        HumanMessage(content=human_content),
     ]
 
     selected_provider = (provider or settings.llm_provider).strip().lower()
