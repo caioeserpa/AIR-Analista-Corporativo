@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import time
+import urllib.request
 import uuid
 
 import streamlit as st
@@ -30,11 +31,7 @@ from assistente_corporativo.auth import (
     set_user_active,
     update_user_password,
 )
-from assistente_corporativo.config import (
-    VALID_EMBEDDING_PROVIDERS,
-    VALID_LLM_PROVIDERS,
-    settings,
-)
+from assistente_corporativo.config import settings
 from assistente_corporativo.graph import rag_graph
 from assistente_corporativo.observability import (
     build_run_config,
@@ -46,10 +43,99 @@ from assistente_corporativo.state import GraphState
 logger = logging.getLogger(__name__)
 
 st.set_page_config(
-    page_title="Assistente Corporativo — Viagens e Reembolsos",
+    page_title="Air Compass — Assistente Corporativo de Viagens",
     page_icon="✈️",
     layout="wide",
 )
+
+# --- Tema Visual Corporativo (Paleta inspirada em Compass UOL: Obsidian + Amber Gold) ---
+CORPORATE_CSS = """
+<style>
+    /* Faixa de acento superior */
+    .brand-banner {
+        background: linear-gradient(90deg, #161A20 0%, #1E242D 100%);
+        border: 1px solid #2A313C;
+        border-left: 4px solid #FFB800;
+        border-radius: 10px;
+        padding: 1.15rem 1.4rem;
+        margin-bottom: 1.25rem;
+    }
+    .brand-eyebrow {
+        color: #FFB800;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin-bottom: 0.25rem;
+    }
+    .brand-title {
+        color: #F5F7FA;
+        font-size: 1.55rem;
+        font-weight: 700;
+        margin: 0;
+        line-height: 1.25;
+    }
+    .brand-subtitle {
+        color: #A0A8B8;
+        font-size: 0.92rem;
+        margin-top: 0.35rem;
+        margin-bottom: 0;
+    }
+    /* Card de sessão na sidebar */
+    .user-card {
+        background: #1C212A;
+        border: 1px solid #2A313C;
+        border-radius: 8px;
+        padding: 0.75rem 0.9rem;
+        margin-bottom: 0.75rem;
+    }
+    .user-role-badge {
+        display: inline-block;
+        background: rgba(255, 184, 0, 0.16);
+        color: #FFB800;
+        border: 1px solid rgba(255, 184, 0, 0.45);
+        border-radius: 999px;
+        padding: 0.1rem 0.55rem;
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-top: 0.3rem;
+    }
+    /* Botão primário com alto contraste (texto escuro sobre âmbar) */
+    .stButton > button[kind="primary"],
+    .stFormSubmitButton > button[kind="primary"] {
+        background-color: #FFB800 !important;
+        color: #0D0F12 !important;
+        font-weight: 700 !important;
+        border: none !important;
+    }
+    .stButton > button[kind="primary"]:hover,
+    .stFormSubmitButton > button[kind="primary"]:hover {
+        background-color: #E5A400 !important;
+        color: #0D0F12 !important;
+    }
+    /* Cards de métricas */
+    [data-testid="stMetric"] {
+        background: #161A20;
+        border: 1px solid #2A313C;
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+    }
+    /* Card de login centralizado */
+    .login-header {
+        text-align: center;
+        padding: 1.25rem 0 0.75rem 0;
+    }
+    .login-accent {
+        width: 56px;
+        height: 4px;
+        background: #FFB800;
+        border-radius: 2px;
+        margin: 0.6rem auto 0.9rem auto;
+    }
+</style>
+"""
 
 NODE_LABELS: dict[str, str] = {
     "retrieve": "🔎 Recuperando trechos relevantes no pgvector...",
@@ -71,7 +157,7 @@ QUICK_QUESTIONS = [
 
 LLM_MODEL_SUGGESTIONS: dict[str, list[str]] = {
     "ollama": ["llama3.2:3b", "llama3.2", "qwen2.5:7b", "gemma3:4b"],
-    "gemini": ["gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
+    "gemini": ["gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"],
     "claude": ["claude-sonnet-4-20250514", "claude-3-5-haiku-latest"],
 }
 
@@ -79,6 +165,39 @@ EMBEDDING_MODEL_SUGGESTIONS: dict[str, list[str]] = {
     "ollama": ["nomic-embed-text", "bge-m3"],
     "gemini": ["models/gemini-embedding-001"],
 }
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _is_ollama_reachable(base_url: str) -> bool:
+    """Verifica rapidamente se há um servidor Ollama acessível no ambiente atual."""
+    try:
+        url = f"{base_url.rstrip('/')}/api/tags"
+        with urllib.request.urlopen(url, timeout=0.6) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def _get_available_llm_providers() -> list[str]:
+    """Retorna apenas provedores de LLM realmente utilizáveis neste ambiente."""
+    available: list[str] = []
+    if _is_ollama_reachable(settings.ollama_base_url):
+        available.append("ollama")
+    if settings.google_api_key:
+        available.append("gemini")
+    if settings.anthropic_api_key:
+        available.append("claude")
+    return available or [settings.llm_provider]
+
+
+def _get_available_embedding_providers() -> list[str]:
+    """Retorna apenas provedores de embedding realmente utilizáveis neste ambiente."""
+    available: list[str] = []
+    if _is_ollama_reachable(settings.ollama_base_url):
+        available.append("ollama")
+    if settings.google_api_key:
+        available.append("gemini")
+    return available or [settings.embedding_provider]
 
 
 def _require_authentication() -> AuthenticatedUser | None:
@@ -104,28 +223,42 @@ def _require_authentication() -> AuthenticatedUser | None:
                 st.logout()
             return None
 
-        st.title("🔐 Acesso Corporativo (SSO / OIDC)")
+        st.markdown(
+            '<div class="login-header">'
+            '<div class="brand-eyebrow">Air Compass · Portal Interno</div>'
+            '<h1 class="brand-title">Acesso Corporativo (SSO / OIDC)</h1>'
+            '<div class="login-accent"></div>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
         st.info(
             "Entre com sua conta corporativa configurada via OIDC "
             "(`.streamlit/secrets.toml`)."
         )
-        if hasattr(st, "login") and st.button("Entrar com SSO Corporativo", type="primary"):
+        if hasattr(st, "login") and st.button(
+            "Entrar com SSO Corporativo", type="primary"
+        ):
             st.login()
         return None
 
-    # Modo padrão: autenticação local com hash PBKDF2-HMAC-SHA256 + domínio corporativo
     current_user: AuthenticatedUser | None = st.session_state.get("auth_user")
     if current_user is not None:
         return current_user
 
-    col_left, col_center, col_right = st.columns([1, 2, 1])
+    _, col_center, _ = st.columns([1.2, 1.8, 1.2])
     with col_center:
-        st.title("🔐 Login Corporativo")
-        st.caption(
-            "Assistente de Política de Viagens e Reembolsos — acesso restrito a colaboradores."
+        st.markdown(
+            '<div class="login-header">'
+            '<div class="brand-eyebrow">Air Compass · Portal Corporativo</div>'
+            '<h1 class="brand-title">✈️ Assistente de Viagens e Reembolsos</h1>'
+            '<div class="login-accent"></div>'
+            '<p class="brand-subtitle">Acesso autenticado à política interna da empresa.</p>'
+            "</div>",
+            unsafe_allow_html=True,
         )
+
         if settings.corp_allowed_domain:
-            st.info(f"Domínio corporativo permitido: `@{settings.corp_allowed_domain}`")
+            st.info(f"Domínio corporativo autorizado: `@{settings.corp_allowed_domain}`")
 
         with st.form("corporate_login_form"):
             email = st.text_input(
@@ -133,7 +266,9 @@ def _require_authentication() -> AuthenticatedUser | None:
                 placeholder=f"nome@{settings.corp_allowed_domain or 'empresa.com'}",
             )
             password = st.text_input("Senha", type="password")
-            submitted = st.form_submit_button("Entrar", type="primary", use_container_width=True)
+            submitted = st.form_submit_button(
+                "Entrar no Portal", type="primary", use_container_width=True
+            )
 
         if submitted:
             user = authenticate_local(email, password)
@@ -154,7 +289,7 @@ def _require_authentication() -> AuthenticatedUser | None:
     return None
 
 
-def _render_metadata(meta: dict) -> None:
+def _render_metadata(meta: dict, is_admin: bool = False) -> None:
     """Exibe fontes recuperadas, reformulações e status de verificação abaixo da resposta."""
     docs = meta.get("docs", [])
     rewritten = meta.get("rewritten_queries", [])
@@ -167,29 +302,30 @@ def _render_metadata(meta: dict) -> None:
     if latency is not None:
         badges.append(f"⏱️ {latency:.2f}s")
     if docs:
-        badges.append(f"📄 {len(docs)} chunk(s) utilizado(s)")
+        badges.append(f"📄 {len(docs)} fonte(s) oficial(is)")
     else:
-        badges.append("🚫 Sem contexto na base")
+        badges.append("🚫 Sem previsão na documentação")
     if settings.enable_verification:
-        badges.append("✅ Fundamentada" if is_grounded else "⚠️ Revisão acionada")
+        badges.append("✅ Fundamentada" if is_grounded else "⚠️ Revisão sinalizada")
 
     st.caption(" · ".join(badges))
 
-    if rewritten:
+    if rewritten and is_admin:
         st.info(f"**Consultas reformuladas:** {' → '.join(rewritten)}")
 
     if docs:
-        with st.expander(f"Fontes consultadas ({len(docs)} chunk(s))", expanded=False):
+        with st.expander(f"Fontes consultadas ({len(docs)} trecho(s))", expanded=False):
             for doc in docs:
+                score_info = f" · Score: `{doc['score']:.4f}`" if is_admin else ""
                 st.markdown(
                     f"**Chunk `{doc['chunk_id']}` — {doc['title']}**  \n"
-                    f"Arquivo: `{doc['source']}` · Score: `{doc['score']:.4f}`"
+                    f"Arquivo: `{doc['source']}`{score_info}"
                 )
                 st.caption(doc["content"])
                 st.divider()
 
-    if trace or feedback:
-        with st.expander("Detalhes da execução do LangGraph", expanded=False):
+    if is_admin and (trace or feedback):
+        with st.expander("Detalhes técnicos do LangGraph (Admin)", expanded=False):
             if trace:
                 st.markdown("**Fluxo executado:** `" + " → ".join(trace) + "`")
             if feedback:
@@ -238,7 +374,7 @@ def _run_graph_with_status(
     trace: list[str] = []
     start = time.perf_counter()
 
-    with st.status("Processando pergunta no LangGraph...", expanded=True) as status:
+    with st.status("Consultando política de viagens...", expanded=True) as status:
         for step in rag_graph.stream(
             initial_state,
             config=run_config,
@@ -248,14 +384,15 @@ def _run_graph_with_status(
                 trace.append(node_name)
                 if isinstance(node_output, dict):
                     final_state.update(node_output)
-                st.write(NODE_LABELS.get(node_name, f"Executando nó `{node_name}`..."))
+                st.write(NODE_LABELS.get(node_name, f"Executando etapa `{node_name}`..."))
 
         elapsed = round(time.perf_counter() - start, 2)
-        status.update(
-            label=f"Concluído em {elapsed:.2f}s ({' → '.join(trace)})",
-            state="complete",
-            expanded=False,
+        summary_label = (
+            f"Concluído em {elapsed:.2f}s ({' → '.join(trace)})"
+            if user.role == "admin"
+            else f"Consulta concluída em {elapsed:.2f}s"
         )
+        status.update(label=summary_label, state="complete", expanded=False)
 
     record_telemetry(
         question=question,
@@ -316,7 +453,8 @@ def _render_observability_panel() -> None:
             "Data (UTC)": r.get("timestamp_utc", "")[:19].replace("T", " "),
             "Usuário": r.get("user_email", ""),
             "Perfil": r.get("user_role", ""),
-            "Pergunta": r.get("question", "")[:80],
+            "Modelo": f"{r.get('llm_provider', '')}:{r.get('llm_model', '')}",
+            "Pergunta": r.get("question", "")[:70],
             "Chunks": ", ".join(r.get("retrieved_chunk_ids", [])) or "—",
             "Fundamentada": "Sim" if r.get("is_grounded", True) else "Não",
             "Latência (s)": r.get("latency_seconds", 0.0),
@@ -369,8 +507,12 @@ def _render_users_panel(current_admin: AuthenticatedUser) -> None:
                 placeholder=f"ana.silva@{settings.corp_allowed_domain or 'empresa.com'}",
             )
             new_role = st.selectbox("Perfil", ["colaborador", "admin"])
-            new_password = st.text_input("Senha inicial (mín. 6 caracteres)", type="password")
-            submitted_create = st.form_submit_button("Cadastrar usuário", type="primary")
+            new_password = st.text_input(
+                "Senha inicial (mín. 6 caracteres)", type="password"
+            )
+            submitted_create = st.form_submit_button(
+                "Cadastrar usuário", type="primary"
+            )
 
         if submitted_create:
             try:
@@ -380,7 +522,9 @@ def _render_users_panel(current_admin: AuthenticatedUser) -> None:
                     password=new_password,
                     role=new_role,
                 )
-                st.success(f"Usuário `{created.email}` ({created.role}) cadastrado com sucesso!")
+                st.success(
+                    f"Usuário `{created.email}` ({created.role}) cadastrado com sucesso!"
+                )
                 st.rerun()
             except ValueError as exc:
                 st.warning(str(exc))
@@ -415,7 +559,9 @@ def _render_users_panel(current_admin: AuthenticatedUser) -> None:
 
             btn_col1, btn_col2 = st.columns(2)
             with btn_col1:
-                toggle_label = "Desativar acesso" if selected_user.active else "Reativar acesso"
+                toggle_label = (
+                    "Desativar acesso" if selected_user.active else "Reativar acesso"
+                )
                 if st.button(
                     toggle_label,
                     disabled=is_self,
@@ -444,11 +590,20 @@ def _render_chat_tab(
     embedding_provider: str,
     embedding_model: str,
 ) -> None:
+    is_admin = user.role == "admin"
+
+    if not st.session_state.messages:
+        st.info(
+            "Olá! Faça uma pergunta sobre limites de hospedagem, alimentação, "
+            "passagens aéreas, adiantamentos, prazos de reembolso ou viagens emergenciais — "
+            "ou escolha uma sugestão na barra lateral."
+        )
+
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
             if msg["role"] == "assistant" and msg.get("meta"):
-                _render_metadata(msg["meta"])
+                _render_metadata(msg["meta"], is_admin=is_admin)
 
     typed_question = st.chat_input(
         "Pergunte sobre limites de despesas, prazos, adiantamentos ou exceções..."
@@ -473,7 +628,7 @@ def _render_chat_tab(
                     embedding_model=embedding_model,
                 )
                 st.markdown(answer)
-                _render_metadata(meta)
+                _render_metadata(meta, is_admin=is_admin)
                 st.session_state.messages.append(
                     {"role": "assistant", "content": answer, "meta": meta}
                 )
@@ -481,11 +636,13 @@ def _render_chat_tab(
                 logger.exception("Erro ao processar a pergunta no frontend Streamlit.")
                 st.error(
                     "Não foi possível processar sua pergunta no momento. "
-                    "Verifique se o banco PostgreSQL e o provedor de LLM estão ativos nos logs do servidor."
+                    "Tente novamente em instantes ou acione o administrador."
                 )
 
 
 def main() -> None:
+    st.markdown(CORPORATE_CSS, unsafe_allow_html=True)
+
     user = _require_authentication()
     if user is None:
         return
@@ -497,12 +654,43 @@ def main() -> None:
     if "session_id" not in st.session_state:
         st.session_state.session_id = str(uuid.uuid4())
 
+    is_admin = user.role == "admin"
+
+    # Valores padrão (usados automaticamente para o perfil colaborador)
+    available_llm = _get_available_llm_providers()
+    available_emb = _get_available_embedding_providers()
+
+    selected_llm_provider = (
+        settings.llm_provider
+        if settings.llm_provider in available_llm
+        else available_llm[0]
+    )
+    selected_llm_model = (
+        settings.llm_model
+        if selected_llm_provider == settings.llm_provider
+        else LLM_MODEL_SUGGESTIONS[selected_llm_provider][0]
+    )
+    selected_emb_provider = (
+        settings.embedding_provider
+        if settings.embedding_provider in available_emb
+        else available_emb[0]
+    )
+    selected_emb_model = (
+        settings.embedding_model
+        if selected_emb_provider == settings.embedding_provider
+        else EMBEDDING_MODEL_SUGGESTIONS[selected_emb_provider][0]
+    )
+    top_k = settings.top_k
+
     # --- Sidebar ---
     with st.sidebar:
-        st.title("👤 Sessão Corporativa")
         st.markdown(
-            f"**{user.name}**  \n"
-            f"`{user.email}` · perfil: `{user.role}`"
+            f'<div class="user-card">'
+            f'<div style="font-weight:700;color:#F5F7FA;">{user.name}</div>'
+            f'<div style="font-size:0.82rem;color:#A0A8B8;">{user.email}</div>'
+            f'<span class="user-role-badge">{user.role}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
         )
         if settings.auth_mode != "disabled" and st.button(
             "🚪 Sair", use_container_width=True
@@ -513,99 +701,89 @@ def main() -> None:
                 st.logout()
             st.rerun()
 
-        st.divider()
-        st.title("⚙️ Modelos e Configurações")
+        # Controles técnicos avançados visíveis apenas para Admin (RBAC limpo)
+        if is_admin:
+            st.divider()
+            st.subheader("⚙️ Modelos e Configurações")
 
-        default_llm_idx = (
-            VALID_LLM_PROVIDERS.index(settings.llm_provider)
-            if settings.llm_provider in VALID_LLM_PROVIDERS
-            else 0
-        )
-        selected_llm_provider = st.selectbox(
-            "Provedor de LLM",
-            options=list(VALID_LLM_PROVIDERS),
-            index=default_llm_idx,
-        )
+            selected_llm_provider = st.selectbox(
+                "Provedor de LLM",
+                options=available_llm,
+                index=available_llm.index(selected_llm_provider),
+                help="Exibe apenas provedores ativos neste ambiente (Ollama local ou APIs configuradas).",
+            )
 
-        llm_options = list(LLM_MODEL_SUGGESTIONS.get(selected_llm_provider, []))
-        if (
-            selected_llm_provider == settings.llm_provider
-            and settings.llm_model not in llm_options
-        ):
-            llm_options.insert(0, settings.llm_model)
-        llm_options.append("Outro (digitar)")
+            llm_options = list(LLM_MODEL_SUGGESTIONS.get(selected_llm_provider, []))
+            if (
+                selected_llm_provider == settings.llm_provider
+                and settings.llm_model not in llm_options
+            ):
+                llm_options.insert(0, settings.llm_model)
+            llm_options.append("Outro (digitar)")
 
-        default_model_idx = (
-            llm_options.index(settings.llm_model)
-            if selected_llm_provider == settings.llm_provider
-            and settings.llm_model in llm_options
-            else 0
-        )
-        chosen_llm = st.selectbox(
-            "Modelo de LLM",
-            options=llm_options,
-            index=default_model_idx,
-        )
-        if chosen_llm == "Outro (digitar)":
-            selected_llm_model = st.text_input(
-                "Nome exato do modelo LLM",
-                value=settings.llm_model,
-            ).strip() or settings.llm_model
-        else:
-            selected_llm_model = chosen_llm
-
-        if selected_llm_provider == "gemini" and not settings.google_api_key:
-            st.warning("Defina `GOOGLE_API_KEY` no `.env` para usar o Gemini.")
-        elif selected_llm_provider == "claude" and not settings.anthropic_api_key:
-            st.warning("Defina `ANTHROPIC_API_KEY` no `.env` para usar o Claude.")
-
-        default_emb_idx = (
-            VALID_EMBEDDING_PROVIDERS.index(settings.embedding_provider)
-            if settings.embedding_provider in VALID_EMBEDDING_PROVIDERS
-            else 0
-        )
-        selected_emb_provider = st.selectbox(
-            "Provedor de Embeddings",
-            options=list(VALID_EMBEDDING_PROVIDERS),
-            index=default_emb_idx,
-            help="As coleções são separadas automaticamente no pgvector (exige indexação prévia do provedor escolhido).",
-        )
-        emb_options = list(EMBEDDING_MODEL_SUGGESTIONS.get(selected_emb_provider, []))
-        if (
-            selected_emb_provider == settings.embedding_provider
-            and settings.embedding_model not in emb_options
-        ):
-            emb_options.insert(0, settings.embedding_model)
-        selected_emb_model = st.selectbox(
-            "Modelo de Embeddings",
-            options=emb_options,
-            index=(
-                emb_options.index(settings.embedding_model)
-                if selected_emb_provider == settings.embedding_provider
-                and settings.embedding_model in emb_options
+            default_model_idx = (
+                llm_options.index(settings.llm_model)
+                if selected_llm_provider == settings.llm_provider
+                and settings.llm_model in llm_options
                 else 0
-            ),
-        )
+            )
+            chosen_llm = st.selectbox(
+                "Modelo de LLM",
+                options=llm_options,
+                index=default_model_idx,
+            )
+            if chosen_llm == "Outro (digitar)":
+                selected_llm_model = (
+                    st.text_input(
+                        "Nome exato do modelo LLM",
+                        value=settings.llm_model,
+                    ).strip()
+                    or settings.llm_model
+                )
+            else:
+                selected_llm_model = chosen_llm
 
-        top_k = st.slider(
-            "Top-K (chunks recuperados)",
-            min_value=1,
-            max_value=10,
-            value=settings.top_k,
-            help="Quantidade de chunks selecionados para contextualizar a resposta.",
-        )
+            selected_emb_provider = st.selectbox(
+                "Provedor de Embeddings",
+                options=available_emb,
+                index=available_emb.index(selected_emb_provider),
+                help="As coleções são isoladas automaticamente no pgvector.",
+            )
+            emb_options = list(
+                EMBEDDING_MODEL_SUGGESTIONS.get(selected_emb_provider, [])
+            )
+            if (
+                selected_emb_provider == settings.embedding_provider
+                and settings.embedding_model not in emb_options
+            ):
+                emb_options.insert(0, settings.embedding_model)
+            selected_emb_model = st.selectbox(
+                "Modelo de Embeddings",
+                options=emb_options,
+                index=(
+                    emb_options.index(settings.embedding_model)
+                    if selected_emb_provider == settings.embedding_provider
+                    and settings.embedding_model in emb_options
+                    else 0
+                ),
+            )
 
-        st.markdown("**Módulos ativos (.env):**")
-        st.markdown(
-            f"- Reranking: `{'ON' if settings.enable_rerank else 'OFF'}` "
-            f"(threshold `{settings.rerank_score_threshold}`)\n"
-            f"- Avaliação de relevância: `{'ON' if settings.enable_grading else 'OFF'}`\n"
-            f"- Verificação de fundamentação: `{'ON' if settings.enable_verification else 'OFF'}`\n"
-            f"- Langfuse: `{'ON' if settings.enable_langfuse else 'OFF'}`"
-        )
+            top_k = st.slider(
+                "Top-K (trechos recuperados)",
+                min_value=1,
+                max_value=10,
+                value=settings.top_k,
+            )
+
+            st.caption(
+                f"Rerank: `{'ON' if settings.enable_rerank else 'OFF'}` · "
+                f"Grading: `{'ON' if settings.enable_grading else 'OFF'}` · "
+                f"Verificação: `{'ON' if settings.enable_verification else 'OFF'}` · "
+                f"Langfuse: `{'ON' if settings.enable_langfuse else 'OFF'}`"
+            )
 
         st.divider()
-        st.subheader("🧪 Perguntas de exemplo")
+        st.subheader("💡 Perguntas frequentes")
         for idx, example in enumerate(QUICK_QUESTIONS):
             if st.button(example, key=f"quick_q_{idx}", use_container_width=True):
                 st.session_state.pending_question = example
@@ -616,14 +794,20 @@ def main() -> None:
             st.session_state.pending_question = None
             st.rerun()
 
-    # --- Cabeçalho ---
-    st.title("✈️ Assistente Corporativo de Viagens e Reembolsos")
-    st.caption(
-        "Respostas fundamentadas exclusivamente na política interna da empresa "
-        "(RAG + LangGraph + PostgreSQL/pgvector)."
+    # --- Cabeçalho Corporativo ---
+    st.markdown(
+        '<div class="brand-banner">'
+        '<div class="brand-eyebrow">Air Compass · Assistente Interno de Políticas</div>'
+        '<h1 class="brand-title">✈️ Viagens Corporativas e Reembolsos</h1>'
+        '<p class="brand-subtitle">'
+        "Respostas fundamentadas exclusivamente na documentação oficial da empresa "
+        "com rastreabilidade de fontes."
+        "</p>"
+        "</div>",
+        unsafe_allow_html=True,
     )
 
-    if user.role == "admin":
+    if is_admin:
         tab_chat, tab_obs, tab_users = st.tabs(
             ["💬 Assistente", "📊 Observabilidade (Admin)", "👥 Usuários (Admin)"]
         )
