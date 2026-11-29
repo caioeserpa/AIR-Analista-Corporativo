@@ -1,303 +1,196 @@
-# Desafio 2 - Assistente Corporativo
+# ✈️ Assistente Corporativo — Política de Viagens e Reembolsos (RAG + LangGraph)
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/Orquestra%C3%A7%C3%A3o-LangGraph-1C3C3C)
+![PostgreSQL](https://img.shields.io/badge/Vector%20DB-PostgreSQL%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Frontend-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![Docker](https://img.shields.io/badge/Deploy-Docker%20%26%20Cloud-2496ED?logo=docker&logoColor=white)
+
+Assistente virtual desenvolvido em Python com arquitetura **Retrieval-Augmented Generation (RAG)**, orquestrado com **LangGraph** e persistência vetorial em **PostgreSQL + pgvector**, capaz de responder em linguagem natural às dúvidas de colaboradores sobre a política interna de viagens corporativas e reembolsos com base exclusivamente na documentação fornecida.
+
+> **Nota:** A empresa e os 15 trechos de política em [`chunks/`](chunks/) são fictícios, elaborados para fins educacionais.  
+> **Relatório executivo (visão de negócios):** veja [`README_NEGOCIOS.md`](README_NEGOCIOS.md).  
+> **Documentação completa para apresentação técnica:** veja [`docs/APRESENTACAO.md`](docs/APRESENTACAO.md).  
+> **Demo ao vivo (Streamlit Cloud):** adicione aqui o link do seu app publicado em `share.streamlit.io`.
+
+---
+
+## 1. Entendimento do Problema (Etapa 1)
+
+### O que é RAG e como se aplica ao cenário
+**Retrieval-Augmented Generation (RAG)** combina **busca semântica em uma base documental** com **geração de texto via LLM**. Em vez de depender do conhecimento genérico pré-treinado do modelo (que não conhece políticas internas da empresa e pode alucinar regras), o RAG recupera dinamicamente os trechos mais relevantes da política e os entrega como contexto fechado para o LLM responder.
+
+### Papel de cada etapa do pipeline
+1. **Indexação (`RF01`):** lê os 15 chunks originais (sem re-chunking), extrai metadados do nome dos arquivos (`chunk_id`, `title`, `source`), gera vetores numéricos (*embeddings*) e os armazena no PostgreSQL com `pgvector`.
+2. **Recuperação (`RF02` / `RF04`):** converte a pergunta do colaborador em embedding com o **mesmo modelo** da indexação, executa busca vetorial por similaridade (`Top-K` configurável) e, opcionalmente, reordena os resultados com um **Cross-Encoder**.
+3. **Geração (`RF05` / `RF06` / `RF07`):** envia apenas os trechos recuperados ao LLM sob um prompt restritivo (`temperature=0`), garantindo respostas claras, com citação de fontes e recusa explícita quando a informação não existir na base.
+
+### Por que fundamentar exclusivamente nos documentos
+Políticas de viagens e reembolsos envolvem **valores financeiros, limites diários, alçadas de aprovação e prazos legais/administrativos**. Qualquer extrapolação ou regra inventada pelo LLM gera risco de *compliance*, retrabalho no setor financeiro e expectativas incorretas para o colaborador.
+
+### Limitações da solução baseada exclusivamente na documentação
+- **Lacunas normativas:** assuntos não previstos nos 15 chunks (ex.: acompanhantes em viagem) resultam em recusa intencional, exigindo encaminhamento ao setor responsável.
+- **Atualização da base:** alterações na política exigem atualização dos arquivos e nova execução da indexação.
+- **Sensibilidade à qualidade do modelo:** modelos locais muito compactos (ex.: 3B parâmetros) podem apresentar falsos negativos em nós de auditoria/julgamento estruturado (`grade_documents` e `verify_answer`), como observado na análise de testes abaixo.
+
+---
+
+## 2. Arquitetura e Decisões Técnicas
+
+### Stack escolhida e justificativas
+- **Banco vetorial — PostgreSQL + `pgvector` (Docker):** solução robusta, amplamente utilizada em produção, que une SQL tradicional, metadados em `JSONB` e busca vetorial em um único serviço reprodutível via [`docker-compose.yml`](docker-compose.yml). As coleções são isoladas automaticamente por provedor e modelo (`<COLLECTION_NAME>__<provider>__<model>`), permitindo coexistência de vetores com dimensões distintas (ex.: 768 vs. 3072) sem reindexação ao alternar de provedor.
+- **Multi-provedor (Factory Pattern) — Ollama (padrão) + Gemini e Claude:**
+  - **Ollama** como padrão local (`llama3.2` + `nomic-embed-text`), sem custo de API e sem limites de cota.
+  - **Google Gemini** (`gemini-3.8-flash` + `models/gemini-embedding-001`) e **Anthropic Claude** (`claude-sonnet-4-20250514`, pareado com embeddings Ollama ou Gemini) como alternativas configuráveis apenas pelo `.env`.
+- **Reranking (`RF04`):** Cross-Encoder multilíngue `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (`sentence-transformers`), otimizado para português e execução local.
+- **Orquestração — LangGraph (`RF03`):** separa o pipeline em nós testáveis com estado tipado (`GraphState`) e arestas condicionais para avaliação de relevância, reformulação de consulta e verificação de fundamentação.
+- **Interfaces:** CLI interativo com streaming ([`main.py`](main.py)) e interface web em **Streamlit** ([`app.py`](app.py)) exibindo o progresso de cada nó do grafo em tempo real e as fontes utilizadas.
+
+### Fluxo do grafo no LangGraph
+
+```mermaid
+flowchart TD
+    startNode(["START"]) --> retrieve["retrieve - Busca Top-K no pgvector"]
+    retrieve --> rerank["rerank - Cross-Encoder Top-N"]
+    rerank --> grade["grade_documents - Avalia relevancia via Pydantic"]
+
+    grade -->|"Chunks relevantes"| generate["generate - Gera resposta fundamentada"]
+    grade -->|"Sem relevancia e retries disponiveis"| rewrite["rewrite_query - Reformula consulta"]
+    grade -->|"Sem relevancia e limite atingido"| nocontext["no_context - Resposta padrao RF07"]
+
+    rewrite --> retrieve
+    generate --> verify["verify_answer - Audita fundamentacao"]
+
+    verify -->|"Fundamentada ou limite de retries"| endNode(["END"])
+    verify -->|"Nao fundamentada e retries disponiveis"| generate
+    nocontext --> endNode
+```
+
+**Compartilhamento de dados (`GraphState`):** todos os nós leem e atualizam um `TypedDict` centralizado em [`src/assistente_corporativo/state.py`](src/assistente_corporativo/state.py), carregando `question`, `current_query`, `rewritten_queries`, `rewrite_count`, `retrieved_docs`, `reranked_docs`, `relevant_docs`, `context`, `answer`, `sources`, `is_grounded`, `verification_feedback` e `generation_retries`.
+
+---
+
+## 3. Estrutura do Projeto
+
+```text
+assistente-corporativo/
+├── chunks/                                  # 15 arquivos .txt originais da política (inalterados)
+├── src/assistente_corporativo/
+│   ├── __init__.py                          # CLI principal (pergunta única e chat interativo)
+│   ├── config.py                            # Carregamento/validação do .env e flags de recursos
+│   ├── indexing.py                          # Leitura dos chunks, metadados, coleções isoladas e carga no pgvector
+│   ├── retriever.py                         # Busca semântica Top-K configurável + logging
+│   ├── reranker.py                          # Reranking local com Cross-Encoder (Adicional 1)
+│   ├── generator.py                         # Factory LLM (Ollama/Gemini/Claude), prompt fundamentado e streaming
+│   ├── state.py                             # Definição do GraphState compartilhado no LangGraph
+│   ├── nodes.py                             # Nós: retrieve, rerank, grade_documents, rewrite_query, generate, verify_answer, no_context
+│   └── graph.py                             # Compilação do StateGraph, arestas condicionais e diagrama Mermaid
+├── tests/
+│   ├── eval_questions.py                    # Bateria automatizada das 9 perguntas oficiais do desafio
+│   ├── compare_embeddings.py                # Comparativo entre modelos de embedding (Adicional 5)
+│   └── results/                             # Evidências geradas (eval_report.md, eval_results.json, embedding_comparison.*)
+├── app.py                                   # Frontend web em Streamlit
+├── main.py                                  # Ponto de entrada CLI
+├── docker-compose.yml                       # PostgreSQL 16 + extensão pgvector
+├── .env.example                             # Modelo de variáveis de ambiente
+├── pyproject.toml                           # Dependências gerenciadas com uv
+└── README.md
+```
+
+---
+
+## 4. Requisitos Atendidos
 
-## 🤖 Contexto
-
-Você faz parte de uma equipe responsável pelo desenvolvimento de soluções de inteligência artificial para uma empresa fictícia.
-
-A empresa deseja disponibilizar um assistente virtual capaz de responder às dúvidas dos colaboradores sobre as políticas internas de viagens corporativas e reembolsos.
-
-Atualmente, essas informações estão disponíveis em documentos internos, e os colaboradores precisam consultá-los manualmente para esclarecer dúvidas sobre limites de despesas, prazos, autorizações e procedimentos.
-
-A equipe deseja facilitar esse processo por meio de um assistente que permita fazer perguntas em linguagem natural e receber respostas fundamentadas nas informações disponíveis na documentação.
-
-Seu papel neste desafio é atuar no desenvolvimento dessa solução. A partir dos documentos fornecidos, você deverá implementar um sistema de **Retrieval-Augmented Generation (RAG)**, utilizando **LangGraph** para organizar o fluxo de recuperação das informações e geração das respostas.
-
-> **Importante:** a empresa e a política de viagens utilizadas neste exercício são fictícias. O conteúdo foi elaborado exclusivamente para fins educacionais.
-
-## 📄 Dados disponíveis
-
-A pasta `chunks/` contém os textos de uma política interna fictícia de viagens corporativas e reembolsos, já segmentados em arquivos individuais.
-
-Cada arquivo representa um **chunk**. O nome do arquivo contém o identificador e o título do trecho, enquanto o conteúdo do arquivo contém **somente o texto original do chunk**, sem campos ou metadados adicionais.
-
-**Não é necessário implementar a etapa de chunking.** Utilize os conteúdos exatamente como fornecidos nos arquivos. Considere o identificador e o título presentes nos nomes dos arquivos como metadados que podem ser extraídos durante a indexação.
-
-## 🎯 Desafio
-
-A empresa deseja disponibilizar um assistente capaz de responder às dúvidas dos colaboradores utilizando exclusivamente as informações presentes na política de viagens corporativas.
-
-A partir dos dados fornecidos, desenvolva uma solução que contemple a indexação dos documentos, a recuperação das informações relevantes e a geração de respostas utilizando um modelo de linguagem.
-
-Não existe uma única forma correta de implementar todas as etapas. Suas escolhas devem ser justificadas de acordo com o problema e com as características da solução desenvolvida.
-
-### 1. Entendimento do problema
-
-Analise o contexto apresentado e o objetivo do assistente.
-
-Você deverá:
-
-* explicar o que é RAG e como essa abordagem pode ser utilizada no cenário proposto;
-* identificar o papel da indexação, da recuperação e da geração de respostas;
-* explicar por que as respostas do assistente devem ser fundamentadas nos documentos disponibilizados;
-* identificar as limitações de uma solução baseada exclusivamente na documentação fornecida.
-
-### 2. Indexação dos documentos
-
-Prepare os chunks para que possam ser utilizados na recuperação das informações.
-
-Você deverá:
-
-* selecionar um modelo de embedding;
-* gerar os embeddings dos chunks disponibilizados;
-* selecionar um banco de dados vetorial para armazenar os embeddings;
-* armazenar os vetores juntamente com os textos originais e seus identificadores;
-* garantir que seja possível recuperar o conteúdo original de cada chunk a partir dos resultados da busca.
-
-Você poderá utilizar diferentes tecnologias para o armazenamento vetorial, como:
-
-* PostgreSQL com pgvector;
-* Pinecone;
-* ChromaDB;
-* FAISS;
-* Qdrant.
-
-A escolha da tecnologia fica a seu critério. Explique os motivos que levaram à sua escolha.
-
-### 3. Recuperação das informações
-
-Implemente o mecanismo responsável por recuperar os trechos mais relevantes para cada pergunta enviada pelo usuário.
-
-O fluxo deverá contemplar:
-
-* receber a pergunta do usuário;
-* gerar o embedding da pergunta utilizando o modelo selecionado;
-* realizar uma busca semântica no banco de dados vetorial;
-* recuperar os chunks mais relevantes;
-* permitir configurar a quantidade de chunks retornados pela busca (Top-K).
-
-Você também poderá implementar uma etapa de **reranking**, responsável por reordenar os chunks recuperados de acordo com sua relevância para a pergunta.
-
-### 4. Geração das respostas
-
-Implemente a etapa responsável por gerar respostas utilizando um modelo de linguagem (LLM).
-
-Você deverá:
-
-* construir um contexto a partir dos chunks recuperados;
-* enviar a pergunta e o contexto para o LLM;
-* orientar o modelo a responder com base exclusivamente nas informações recuperadas;
-* retornar uma resposta clara e coerente com o conteúdo da documentação.
-
-**Regra fundamental:** o assistente não deverá inventar informações. Caso os documentos recuperados não contenham informações suficientes para responder à pergunta, deverá informar que não encontrou informações na documentação disponibilizada.
-
-### 5. Construção do fluxo com LangGraph
-
-Organize o processo de recuperação e geração utilizando **LangGraph**.
-
-Uma estrutura inicial sugerida é:
-
-* `retrieve`: recupera os chunks relevantes no banco vetorial;
-* `rerank`: reordena os documentos recuperados (opcional);
-* `generate`: gera a resposta utilizando o contexto recuperado.
-
-Você poderá expandir o grafo com outros nós, como avaliação da relevância dos documentos recuperados ou verificação da resposta gerada.
-
-Explique a responsabilidade de cada etapa e como os dados são compartilhados ao longo do fluxo.
-
-### 6. Testes e avaliação
-
-Teste o assistente utilizando os exemplos de perguntas apresentados neste README.
-
-Sua avaliação deverá:
-
-* verificar se os chunks relevantes foram recuperados;
-* avaliar se as respostas estão de acordo com o conteúdo da documentação;
-* testar perguntas que exigem a combinação de informações de diferentes chunks;
-* verificar o comportamento do assistente quando a resposta não está disponível na documentação;
-* identificar limitações e oportunidades de melhoria.
-
-Utilize os resultados dos testes para justificar suas conclusões sobre a solução desenvolvida.
-
-## 🧪 Exemplos de perguntas e respostas esperadas
-
-Os exemplos a seguir deverão ser utilizados para testar o sistema desenvolvido. Eles representam diferentes situações de consulta à política de viagens corporativas.
-
-### 1. Pergunta direta
-
-**Pergunta:**
-
-Qual é o limite diário de reembolso para despesas com alimentação?
-
-**Resposta esperada:**
-
-O limite de reembolso para despesas com alimentação é de R$ 120,00 por dia de viagem. Esse valor contempla café da manhã, almoço e jantar. Despesas com bebidas alcoólicas não são reembolsáveis.
-
-**Chunk esperado:** 006.
-
-### 2. Pergunta que exige combinação de informações
-
-**Pergunta:**
-
-Se eu retornar de uma viagem na segunda-feira, até quando preciso apresentar a prestação de contas?
-
-**Resposta esperada:**
-
-A prestação de contas deverá ser apresentada em até 5 dias úteis após o retorno da viagem. Portanto, considerando o retorno na segunda-feira e desconsiderando feriados, o prazo termina na segunda-feira seguinte.
-
-**Chunk esperado:** 010.
-
-### 3. Pergunta que exige recuperação de múltiplos chunks
-
-**Pergunta:**
-
-Quais são os limites financeiros para hospedagem e alimentação durante uma viagem corporativa?
-
-**Resposta esperada:**
-
-Os limites estabelecidos são:
-
-* Hospedagem: R$ 350,00 por diária, incluindo taxas obrigatórias.
-* Alimentação: R$ 120,00 por dia de viagem, contemplando café da manhã, almoço e jantar.
-
-Despesas de hospedagem acima do limite deverão ser previamente autorizadas pela diretoria responsável. Bebidas alcoólicas não são reembolsáveis.
-
-**Chunks esperados:** 005 e 006.
-
-### 4. Pergunta que exige interpretação de regras
-
-**Pergunta:**
-
-Posso comprar uma passagem aérea em classe executiva se o voo for muito longo?
-
-**Resposta esperada:**
-
-A política determina que as passagens sejam adquiridas preferencialmente na classe econômica. A aquisição de passagens em classe executiva não é permitida, salvo autorização excepcional e formal da diretoria. Portanto, a duração do voo, isoladamente, não representa uma autorização para a compra.
-
-**Chunk esperado:** 004.
-
-### 5. Pergunta que exige combinação de informações e cálculo
-
-**Pergunta:**
-
-Vou realizar uma viagem com despesas estimadas em R$ 4.000,00. Qual é o valor máximo que posso solicitar como adiantamento?
-
-**Resposta esperada:**
-
-O adiantamento não poderá ultrapassar 70% da estimativa total das despesas autorizadas.
-
-R$ 4.000,00 × 70% = R$ 2.800,00.
-
-Portanto, o valor máximo do adiantamento é de R$ 2.800,00, sujeito à aprovação do gestor imediato.
-
-**Chunk esperado:** 012.
-
-### 6. Pergunta que exige recuperação de informações relacionadas
-
-**Pergunta:**
-
-Se eu receber um adiantamento de R$ 3.000,00 e gastar apenas R$ 2.400,00, o que devo fazer?
-
-**Resposta esperada:**
-
-Você deverá devolver à empresa a diferença de R$ 600,00. A devolução deverá ocorrer em até 5 dias úteis após o retorno da viagem, por transferência para a conta indicada pelo setor financeiro.
-
-**Chunk esperado:** 013.
-
-### 7. Pergunta cuja resposta não está na base
-
-**Pergunta:**
-
-A empresa permite que o colaborador leve um acompanhante durante a viagem corporativa?
-
-**Resposta esperada:**
-
-A documentação disponibilizada não contém informações sobre a possibilidade de levar acompanhantes durante viagens corporativas. Portanto, não é possível confirmar se essa prática é permitida.
-
-**Comportamento esperado:** o sistema não deverá inventar uma regra ou utilizar conhecimento externo para responder.
-
-### 8. Pergunta que exige identificar uma exceção
-
-**Pergunta:**
-
-Preciso viajar amanhã para atender uma emergência. Posso solicitar a viagem sem cumprir os 7 dias de antecedência?
-
-**Resposta esperada:**
-
-Sim. Em situações excepcionais que exijam deslocamento imediato, a antecedência mínima de 7 dias poderá ser dispensada. Entretanto, a viagem deverá ser justificada formalmente e aprovada pelo gestor imediato. As demais regras de prestação de contas e comprovação de despesas continuam aplicáveis.
-
-**Chunk esperado:** 014.
-
-### 9. Pergunta sobre prazos de processamento
-
-**Pergunta:**
-
-Depois que eu enviar minha prestação de contas, quanto tempo a empresa tem para analisar e realizar o pagamento?
-
-**Resposta esperada:**
-
-O setor financeiro terá até 10 dias úteis, contados a partir do recebimento da prestação de contas completa, para analisar as despesas. Após a aprovação, o pagamento será realizado em até 5 dias úteis.
-
-Assim, considerando que a prestação esteja completa e seja aprovada, os prazos máximos previstos são de até 15 dias úteis, sem considerar eventuais interrupções ou situações não previstas na política.
-
-**Chunk esperado:** 011.
-
-## 📋 Requisitos da solução
-
-A solução deverá atender aos seguintes requisitos:
-
-| ID | Requisito | Descrição |
+| ID | Requisito | Status |
 |---|---|---|
-| RF01 | 📥 Indexação | Gerar embeddings dos chunks e armazená-los em banco vetorial. |
-| RF02 | 🔎 Busca semântica | Recuperar os chunks mais relevantes para a pergunta do usuário. |
-| RF03 | 🔗 LangGraph | Implementar o fluxo de recuperação e geração por meio de um grafo. |
-| RF04 | 🔄 Reranking | Implementar, opcionalmente, uma etapa de reordenação dos chunks. |
-| RF05 | 🤖 Geração | Gerar respostas utilizando um LLM e os chunks recuperados. |
-| RF06 | 📖 Fundamentação | Responder com base no conteúdo recuperado, sem inventar informações. |
-| RF07 | 🚫 Ausência de contexto | Informar quando não houver informações suficientes na base documental. |
+| `RF01` | Indexação dos chunks + metadados em banco vetorial (`pgvector`) | ✅ |
+| `RF02` | Busca semântica com `Top-K` configurável e registro de chunks | ✅ |
+| `RF03` | Fluxo RAG organizado em grafo com LangGraph | ✅ |
+| `RF04` | Reranking com Cross-Encoder (`sentence-transformers`) | ✅ |
+| `RF05` | Geração de respostas via LLM com contexto recuperado | ✅ |
+| `RF06` | Fundamentação estrita nos documentos com citação de fontes | ✅ |
+| `RF07` | Recusa segura quando a informação não consta na base | ✅ |
+| Adicional 1–5 | Reranking, `grade_documents`, `rewrite_query`, `verify_answer` e comparativo de embeddings | ✅ |
 
-Além dos requisitos funcionais, recomenda-se que a solução:
+---
 
-* utilize variáveis de ambiente para armazenar credenciais e chaves de API;
-* permita configurar a quantidade de chunks retornados na busca (Top-K);
-* registre os chunks recuperados para facilitar a avaliação e a depuração;
-* permita identificar a origem das informações utilizadas na resposta;
-* separe as responsabilidades de indexação, recuperação e geração em módulos distintos;
-* utilize um prompt que instrua o LLM a responder exclusivamente com base no contexto fornecido.
+## 5. Instalação e Execução
 
-## 📦 Entregáveis
+### Pré-requisitos
+- Python **3.12** e [`uv`](https://docs.astral.sh/uv/)
+- Docker (para subir o PostgreSQL com `pgvector`)
+- [Ollama](https://ollama.com/) rodando localmente (ou chave de API Gemini/Claude no `.env`)
 
-### Código-fonte
+### Passo a passo
 
-Um projeto organizado contendo todo o desenvolvimento da solução.
+1. **Instalar dependências:**
+   ```bash
+   uv sync
+   ```
 
-O projeto deverá incluir:
+2. **Configurar variáveis de ambiente:**
+   ```bash
+   cp .env.example .env
+   ```
+   Ajuste o `.env` conforme o provedor desejado (por padrão usa `LLM_PROVIDER=ollama` e `EMBEDDING_PROVIDER=ollama`).
 
-* código-fonte responsável pela indexação dos chunks no banco vetorial;
-* código-fonte responsável pela implementação do grafo no LangGraph;
-* pasta `chunks/` contendo os arquivos utilizados como base documental;
-* arquivo de configuração com as dependências necessárias;
-* instruções para instalação e execução da solução.
+3. **Baixar os modelos no Ollama (se usar o padrão local):**
+   ```bash
+   ollama pull llama3.2
+   ollama pull nomic-embed-text
+   ```
 
-O código deverá estar disponível em um **repositório pessoal no GitHub**.
+4. **Subir o PostgreSQL com `pgvector`:**
+   ```bash
+   docker compose up -d
+   docker exec -it assistente-pgvector psql -U postgres -d assistente_db -c "CREATE EXTENSION IF NOT EXISTS vector;"
+   ```
 
-O **link para o repositório do GitHub deverá ser disponibilizado junto à entrega**.
+5. **Indexar os 15 chunks:**
+   ```bash
+   uv run python -m assistente_corporativo.indexing
+   ```
 
-### Testes
+6. **Executar o assistente:**
+   - **Frontend Web (Streamlit):**
+     ```bash
+     uv run streamlit run app.py
+     ```
+   - **CLI (chat interativo ou pergunta única):**
+     ```bash
+     uv run python main.py
+     uv run python main.py "Qual é o limite diário de reembolso para despesas com alimentação?" --top-k 4 --debug
+     ```
 
-Apresente evidências dos testes realizados, contendo as perguntas utilizadas, os chunks recuperados e as respostas geradas.
+7. **Executar os testes e o comparativo de embeddings:**
+   ```bash
+   uv run python tests/eval_questions.py
+   uv run python tests/compare_embeddings.py
+   ```
 
-As evidências deverão permitir verificar se o assistente recupera as informações relevantes e gera respostas fundamentadas na documentação.
+---
 
-## 🌟 Desafio adicional (opcional)
+## 6. Evidências de Testes e Análise Crítica
 
-Para quem desejar aprofundar a implementação, são propostas as seguintes melhorias:
+As evidências completas estão versionadas em [`tests/results/`](tests/results/):
+- **Avaliação das 9 perguntas oficiais:** [`tests/results/eval_report.md`](tests/results/eval_report.md) ([JSON](tests/results/eval_results.json))
+- **Comparação de modelos de embedding (Adicional 5):** [`tests/results/embedding_comparison.md`](tests/results/embedding_comparison.md) ([JSON](tests/results/embedding_comparison.json))
 
-1. Implementar reranking utilizando um Cross-Encoder ou uma API especializada.
-2. Implementar um nó de avaliação da relevância dos documentos recuperados.
-3. Implementar um mecanismo de reformulação da pergunta quando a recuperação apresentar baixa relevância.
-4. Implementar um mecanismo de avaliação da resposta gerada, verificando se todas as afirmações estão fundamentadas nos chunks recuperados.
-5. Comparar diferentes modelos de embedding e avaliar seus impactos na qualidade da recuperação.
+### Comparativo de modelos de embedding (`Top-K = 4`, sem rerank)
 
-## 🎯 Objetivo final
+| Provedor | Modelo de Embedding | Hit Rate@4 | MRR | Latência média de busca | Tempo de indexação |
+|---|---|---:|---:|---:|---:|
+| `ollama` | `nomic-embed-text` | `8/8` (100,0%) | `0.7917` | `142,4 ms` | `1,14s` |
+| `gemini` | `models/gemini-embedding-001` | `8/8` (100,0%) | `1.0000` | `953,5 ms` | `2,98s` |
 
-Construir um assistente capaz de responder às dúvidas dos colaboradores sobre viagens corporativas e reembolsos de forma contextualizada, fundamentada e confiável, utilizando uma arquitetura RAG implementada com LangGraph e um banco de dados vetorial.
+- Ambos os modelos alcançaram **100% de Hit Rate@4** nas 8 perguntas cobertas pela política (incluindo a Pergunta 3 de múltiplos chunks `005` e `006`).
+- O `gemini-embedding-001` atingiu **MRR perfeito (`1.0000`)**, colocando o chunk esperado sempre na 1ª posição, enquanto o `nomic-embed-text` local foi **~6,7× mais rápido** na busca (`142,4 ms` vs. `953,5 ms`) e sem custo de API.
+
+### Achados da avaliação ponta a ponta e oportunidades de melhoria
+Na execução do pipeline completo com todos os nós opcionais ativos (`ENABLE_RERANK=true`, `ENABLE_GRADING=true`, `ENABLE_VERIFICATION=true`) usando o modelo local compacto `llama3.2:3b`:
+- A **Pergunta 3** (múltiplos chunks `005` e `006`) foi respondida corretamente com citação das fontes, e a **Pergunta 7** (fora da base — acompanhante) foi recusada adequadamente (`RF07`), sem alucinação.
+- Entretanto, observou-se uma limitação importante: o `llama3.2:3b`, por ser um modelo pequeno (3B parâmetros), foi excessivamente conservador ao atuar como **juiz estruturado** em `grade_documents` e `verify_answer`, descartando chunks corretos (como `004`, `011`, `012`, `013`) ou reprovando respostas válidas até acionar o fallback `no_context`, além de elevar a latência média (`55,45s`) devido às múltiplas chamadas locais por pergunta.
+- **Oportunidades de melhoria identificadas:**
+  1. Utilizar um modelo mais capaz (ex.: `gemini-3.8-flash`, `claude-sonnet-4-20250514` ou um modelo local de 7B/8B+ como `qwen2.5:7b`) para os nós de julgamento (`grade_documents` e `verify_answer`).
+  2. Em hardware limitado com modelos de 3B, desativar `ENABLE_GRADING=false` e `ENABLE_VERIFICATION=false` no `.env` para aproveitar o **Hit Rate@4 de 100%** da recuperação com menor latência.
+  3. Calibrar um limiar numérico no score do Cross-Encoder para pré-filtrar chunks antes de acionar o LLM juiz.
