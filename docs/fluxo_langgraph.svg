@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 520" width="1040" height="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FFB800"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2EA043"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F87171"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1040" height="520" rx="14" fill="#0D0F12"/>
+  <rect x="1" y="1" width="1038" height="518" rx="13" fill="none" stroke="#2A313C" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="38" fill="#FFB800" font-size="12" font-weight="700" letter-spacing="1.8">AIR COMPASS · LANGGRAPH STATEGRAPH</text>
+  <text x="32" y="64" fill="#F5F7FA" font-size="21" font-weight="700">Fluxo Condicional Corrective RAG (7 Nós + GraphState)</text>
+
+  <!-- START -->
+  <rect x="34" y="138" width="90" height="44" rx="22" fill="#FFB800"/>
+  <text x="79" y="165" text-anchor="middle" fill="#0D0F12" font-size="13" font-weight="800">START</text>
+
+  <!-- 1. retrieve -->
+  <rect x="164" y="124" width="175" height="72" rx="10" fill="#161A20" stroke="#FFB800" stroke-width="1.5"/>
+  <text x="180" y="150" fill="#FFB800" font-size="11" font-weight="700">NÓ 1</text>
+  <text x="180" y="169" fill="#F5F7FA" font-size="14" font-weight="700">retrieve</text>
+  <text x="180" y="186" fill="#94A3B8" font-size="11">Busca Top-K no pgvector</text>
+
+  <!-- 2. rerank -->
+  <rect x="384" y="124" width="185" height="72" rx="10" fill="#161A20" stroke="#374151" stroke-width="1.4"/>
+  <text x="400" y="150" fill="#FFB800" font-size="11" font-weight="700">NÓ 2</text>
+  <text x="400" y="169" fill="#F5F7FA" font-size="14" font-weight="700">rerank</text>
+  <text x="400" y="186" fill="#94A3B8" font-size="11">Cross-Encoder · limiar -2.0</text>
+
+  <!-- 3. grade_documents -->
+  <rect x="614" y="124" width="205" height="72" rx="10" fill="#1E242D" stroke="#FFB800" stroke-width="1.5"/>
+  <text x="630" y="150" fill="#FFB800" font-size="11" font-weight="700">NÓ 3 · DECISÃO</text>
+  <text x="630" y="169" fill="#F5F7FA" font-size="14" font-weight="700">grade_documents</text>
+  <text x="630" y="186" fill="#94A3B8" font-size="11">Avalia relevância (Pydantic)</text>
+
+  <!-- 4. rewrite_query (loop back to retrieve) -->
+  <rect x="384" y="252" width="185" height="72" rx="10" fill="#1E242D" stroke="#F59E0B" stroke-width="1.4"/>
+  <text x="400" y="278" fill="#F59E0B" font-size="11" font-weight="700">NÓ 4 · RETRY</text>
+  <text x="400" y="297" fill="#F5F7FA" font-size="14" font-weight="700">rewrite_query</text>
+  <text x="400" y="314" fill="#94A3B8" font-size="11">Reformula (até MAX_RETRIES)</text>
+
+  <!-- 5. generate -->
+  <rect x="614" y="252" width="205" height="72" rx="10" fill="#161A20" stroke="#2EA043" stroke-width="1.5"/>
+  <text x="630" y="278" fill="#4ADE80" font-size="11" font-weight="700">NÓ 5</text>
+  <text x="630" y="297" fill="#F5F7FA" font-size="14" font-weight="700">generate</text>
+  <text x="630" y="314" fill="#94A3B8" font-size="11">LLM (temp=0) + cita fontes</text>
+
+  <!-- 6. verify_answer -->
+  <rect x="614" y="378" width="205" height="72" rx="10" fill="#1E242D" stroke="#3B82F6" stroke-width="1.5"/>
+  <text x="630" y="404" fill="#93C5FD" font-size="11" font-weight="700">NÓ 6 · AUDITORIA</text>
+  <text x="630" y="423" fill="#F5F7FA" font-size="14" font-weight="700">verify_answer</text>
+  <text x="630" y="440" fill="#94A3B8" font-size="11">Hallucination Check (Pydantic)</text>
+
+  <!-- 7. no_context -->
+  <rect x="854" y="252" width="156" height="72" rx="10" fill="#2A1618" stroke="#F87171" stroke-width="1.4"/>
+  <text x="868" y="278" fill="#F87171" font-size="11" font-weight="700">NÓ 7 · RF07</text>
+  <text x="868" y="297" fill="#F5F7FA" font-size="14" font-weight="700">no_context</text>
+  <text x="868" y="314" fill="#FCA5A5" font-size="11">Recusa segura</text>
+
+  <!-- END -->
+  <rect x="886" y="392" width="92" height="44" rx="22" fill="#2EA043"/>
+  <text x="932" y="419" text-anchor="middle" fill="#0D0F12" font-size="13" font-weight="800">END</text>
+
+  <!-- Arrows -->
+  <line x1="124" y1="160" x2="162" y2="160" stroke="#FFB800" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="339" y1="160" x2="382" y2="160" stroke="#FFB800" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="569" y1="160" x2="612" y2="160" stroke="#FFB800" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- grade -> generate (relevant) -->
+  <line x1="716" y1="196" x2="716" y2="250" stroke="#2EA043" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="724" y="228" fill="#4ADE80" font-size="11" font-weight="600">Relevantes</text>
+
+  <!-- grade -> rewrite_query -->
+  <path d="M 650 196 L 650 225 L 476 225 L 476 250" fill="none" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="512" y="218" fill="#FFB800" font-size="10.5" font-weight="600">Sem relevância (há retries)</text>
+
+  <!-- rewrite_query -> retrieve -->
+  <path d="M 384 288 L 251 288 L 251 198" fill="none" stroke="#FFB800" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+  <text x="260" y="278" fill="#F59E0B" font-size="10.5">Nova busca</text>
+
+  <!-- grade -> no_context -->
+  <path d="M 819 160 L 932 160 L 932 250" fill="none" stroke="#F87171" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="836" y="150" fill="#FCA5A5" font-size="10.5" font-weight="600">Limite retries</text>
+
+  <!-- generate -> verify -->
+  <line x1="716" y1="324" x2="716" y2="376" stroke="#FFB800" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- verify -> generate (feedback retry) -->
+  <path d="M 614 414 L 580 414 L 580 288 L 612 288" fill="none" stroke="#FFB800" stroke-width="1.7" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+  <text x="454" y="408" fill="#FFB800" font-size="10.5">Ajuste com feedback</text>
+  <text x="466" y="423" fill="#94A3B8" font-size="10">(se houver retries)</text>
+
+  <!-- verify -> END -->
+  <line x1="819" y1="414" x2="884" y2="414" stroke="#2EA043" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="826" y="404" fill="#4ADE80" font-size="10.5" font-weight="600">OK / fim</text>
+
+  <!-- no_context -> END -->
+  <line x1="932" y1="324" x2="932" y2="390" stroke="#F87171" stroke-width="1.8" marker-end="url(#arr-red)"/>
+
+  <!-- GraphState Footer -->
+  <rect x="34" y="468" width="976" height="34" rx="8" fill="#161A20" stroke="#2A313C"/>
+  <text x="50" y="490" fill="#FFB800" font-size="11" font-weight="700">GraphState compartilhado:</text>
+  <text x="210" y="490" fill="#CBD5E1" font-size="11">question · current_query · top_k · llm/embedding · retrieved_docs · reranked_docs · relevant_docs · answer · sources · is_grounded · retries</text>
+</svg>

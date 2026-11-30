@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" width="1120" height="560" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FFB800"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1120" height="560" rx="14" fill="#0D0F12"/>
+  <rect x="1" y="1" width="1118" height="558" rx="13" fill="none" stroke="#2A313C" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="40" fill="#FFB800" font-size="12" font-weight="700" letter-spacing="1.8">AIR COMPASS · ARQUITETURA DO SISTEMA</text>
+  <text x="32" y="66" fill="#F5F7FA" font-size="22" font-weight="700">Visão de Componentes — RAG Corporativo + LangGraph</text>
+
+  <!-- Column 1: Interfaces -->
+  <rect x="28" y="92" width="215" height="436" rx="10" fill="#161A20" stroke="#2A313C" stroke-width="1.2"/>
+  <text x="46" y="118" fill="#FFB800" font-size="13" font-weight="700">1. INTERFACES</text>
+
+  <rect x="44" y="138" width="183" height="68" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="58" y="165" fill="#F5F7FA" font-size="13" font-weight="700">Streamlit Web UI</text>
+  <text x="58" y="185" fill="#94A3B8" font-size="11">app.py · Chat, RBAC, Admin</text>
+
+  <rect x="44" y="232" width="183" height="68" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="58" y="259" fill="#F5F7FA" font-size="13" font-weight="700">CLI Interativa</text>
+  <text x="58" y="279" fill="#94A3B8" font-size="11">main.py · Streaming + debug</text>
+
+  <rect x="44" y="326" width="183" height="68" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="58" y="353" fill="#F5F7FA" font-size="13" font-weight="700">Avaliação &amp; Testes</text>
+  <text x="58" y="373" fill="#94A3B8" font-size="11">tests/ · 9 Qs, RAGAS, Unit</text>
+
+  <rect x="44" y="428" width="183" height="76" rx="8" fill="#1B212A" stroke="#FFB800" stroke-dasharray="4 3"/>
+  <text x="58" y="454" fill="#FFB800" font-size="12" font-weight="700">Configuração (.env)</text>
+  <text x="58" y="473" fill="#CBD5E1" font-size="11">config.py · Settings, Flags</text>
+  <text x="58" y="490" fill="#94A3B8" font-size="10.5">st.secrets + DATABASE_URL</text>
+
+  <!-- Column 2: Orchestration -->
+  <rect x="278" y="92" width="225" height="436" rx="10" fill="#161A20" stroke="#FFB800" stroke-width="1.5"/>
+  <text x="296" y="118" fill="#FFB800" font-size="13" font-weight="700">2. ORQUESTRAÇÃO</text>
+
+  <rect x="294" y="138" width="193" height="82" rx="8" fill="#1E242D" stroke="#FFB800"/>
+  <text x="308" y="164" fill="#F5F7FA" font-size="13" font-weight="700">Autenticação &amp; RBAC</text>
+  <text x="308" y="184" fill="#CBD5E1" font-size="11">auth.py · PBKDF2-SHA256</text>
+  <text x="308" y="202" fill="#94A3B8" font-size="10.5">Domínio, OIDC, corp_users</text>
+
+  <rect x="294" y="246" width="193" height="142" rx="8" fill="#1E242D" stroke="#FFB800" stroke-width="1.4"/>
+  <text x="308" y="274" fill="#FFB800" font-size="14" font-weight="700">LangGraph StateGraph</text>
+  <text x="308" y="295" fill="#CBD5E1" font-size="11">graph.py · state.py · nodes.py</text>
+  <text x="308" y="318" fill="#94A3B8" font-size="11">• retrieve → rerank</text>
+  <text x="308" y="336" fill="#94A3B8" font-size="11">• grade_documents ↔ rewrite</text>
+  <text x="308" y="354" fill="#94A3B8" font-size="11">• generate ↔ verify_answer</text>
+  <text x="308" y="372" fill="#94A3B8" font-size="11">• no_context (RF07)</text>
+
+  <rect x="294" y="416" width="193" height="88" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="308" y="443" fill="#F5F7FA" font-size="13" font-weight="700">Observabilidade</text>
+  <text x="308" y="463" fill="#CBD5E1" font-size="11">observability.py</text>
+  <text x="308" y="482" fill="#94A3B8" font-size="10.5">Langfuse + logs/telemetry.jsonl</text>
+
+  <!-- Column 3: Domain Modules -->
+  <rect x="538" y="92" width="245" height="436" rx="10" fill="#161A20" stroke="#2A313C" stroke-width="1.2"/>
+  <text x="556" y="118" fill="#FFB800" font-size="13" font-weight="700">3. MÓDULOS DE DOMÍNIO</text>
+
+  <rect x="554" y="138" width="213" height="76" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="568" y="164" fill="#F5F7FA" font-size="13" font-weight="700">Indexação (indexing.py)</text>
+  <text x="568" y="183" fill="#94A3B8" font-size="11">15 chunks originais + metadados</text>
+  <text x="568" y="200" fill="#94A3B8" font-size="10.5">Coleções isoladas + @lru_cache</text>
+
+  <rect x="554" y="232" width="213" height="72" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="568" y="258" fill="#F5F7FA" font-size="13" font-weight="700">Recuperação (retriever.py)</text>
+  <text x="568" y="277" fill="#94A3B8" font-size="11">Busca vetorial Top-K configurável</text>
+  <text x="568" y="294" fill="#94A3B8" font-size="10.5">Logs de auditoria e scores</text>
+
+  <rect x="554" y="322" width="213" height="72" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="568" y="348" fill="#F5F7FA" font-size="13" font-weight="700">Reranking (reranker.py)</text>
+  <text x="568" y="367" fill="#94A3B8" font-size="11">Cross-Encoder multilíngue PT-BR</text>
+  <text x="568" y="384" fill="#94A3B8" font-size="10.5">Threshold calibrado (-2.0)</text>
+
+  <rect x="554" y="412" width="213" height="92" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="568" y="438" fill="#F5F7FA" font-size="13" font-weight="700">Geração (generator.py)</text>
+  <text x="568" y="457" fill="#94A3B8" font-size="11">Factory LLM (temperature=0)</text>
+  <text x="568" y="474" fill="#94A3B8" font-size="10.5">Prompt fechado + citação fontes</text>
+  <text x="568" y="491" fill="#94A3B8" font-size="10.5">Streaming token a token</text>
+
+  <!-- Column 4: Infrastructure & Models -->
+  <rect x="818" y="92" width="274" height="436" rx="10" fill="#161A20" stroke="#2A313C" stroke-width="1.2"/>
+  <text x="836" y="118" fill="#FFB800" font-size="13" font-weight="700">4. INFRA &amp; MODELOS</text>
+
+  <rect x="834" y="138" width="242" height="84" rx="8" fill="#1A2634" stroke="#3B82F6" stroke-width="1.3"/>
+  <text x="850" y="164" fill="#93C5FD" font-size="13" font-weight="700">PostgreSQL 16 + pgvector</text>
+  <text x="850" y="183" fill="#CBD5E1" font-size="11">Docker (127.0.0.1:5433) · Neon Cloud</text>
+  <text x="850" y="201" fill="#94A3B8" font-size="10.5">Vetores JSONB + tabela corp_users</text>
+
+  <rect x="834" y="240" width="242" height="72" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="850" y="266" fill="#F5F7FA" font-size="13" font-weight="700">Ollama Local (Dev M1 8GB)</text>
+  <text x="850" y="285" fill="#94A3B8" font-size="11">llama3.2:3b · nomic-embed-text</text>
+  <text x="850" y="301" fill="#2EA043" font-size="10.5">100% offline · custo R$ 0,00</text>
+
+  <rect x="834" y="330" width="242" height="72" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="850" y="356" fill="#F5F7FA" font-size="13" font-weight="700">Google Gemini &amp; Claude</text>
+  <text x="850" y="375" fill="#94A3B8" font-size="11">gemini-3.1-flash-lite · embedding-001</text>
+  <text x="850" y="391" fill="#FFB800" font-size="10.5">MRR 1.0000 · Deploy 24/7 Cloud</text>
+
+  <rect x="834" y="420" width="242" height="84" rx="8" fill="#1E242D" stroke="#374151"/>
+  <text x="850" y="446" fill="#F5F7FA" font-size="13" font-weight="700">Cross-Encoder &amp; Langfuse</text>
+  <text x="850" y="465" fill="#94A3B8" font-size="11">mmarco-mMiniLMv2-L12-H384-v1</text>
+  <text x="850" y="483" fill="#94A3B8" font-size="10.5">Traces Langfuse + JSONL local</text>
+
+  <!-- Connecting Arrows -->
+  <line x1="227" y1="172" x2="292" y2="172" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="227" y1="266" x2="292" y2="295" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="227" y1="360" x2="292" y2="340" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="390" y1="220" x2="390" y2="244" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="390" y1="388" x2="390" y2="414" stroke="#64748B" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-muted)"/>
+
+  <line x1="487" y1="285" x2="552" y2="268" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="487" y1="320" x2="552" y2="355" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="487" y1="355" x2="552" y2="450" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <line x1="660" y1="232" x2="660" y2="216" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
+
+  <line x1="767" y1="176" x2="832" y2="176" stroke="#FFB800" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="767" y1="358" x2="832" y2="448" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
+  <line x1="767" y1="450" x2="832" y2="285" stroke="#FFB800" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="767" y1="462" x2="832" y2="372" stroke="#FFB800" stroke-width="1.6" marker-end="url(#arrow)"/>
+</svg>
