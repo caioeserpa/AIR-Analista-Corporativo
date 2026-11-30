@@ -286,11 +286,6 @@ Um dos aprendizados mais valiosos deste projeto veio de resolver **restrições 
 | **Limite de 1 GB de RAM no Streamlit Cloud** | O plano gratuito não suporta `torch`/Cross-Encoder nem Ollama local. | Criei `requirements.txt` enxuto para nuvem, adicionei auto-detecção de provedores (ocultando Ollama na nuvem) e me apoiei no `MRR 1.0000` do `gemini-embedding-001`. |
 | **Escopo fechado à base documental** | Perguntas fora dos 15 trechos não podem ser respondidas (decisão intencional de *compliance*). | Mantido o comportamento de recusa segura (`RF07`), orientando o colaborador a acionar o setor responsável. |
 
-### Próximos Passos que Eu Priorizaria em Evolução para Produção
-1. **Busca Híbrida no PostgreSQL:** combinar `pgvector` + Full-Text Search (`tsvector` em português) com *Reciprocal Rank Fusion (RRF)* para fortalecer consultas com números e termos exatos.
-2. **Desacoplamento em API REST (FastAPI):** expor `POST /ask` com *rate limiting* e SSO corporativo (`AUTH_MODE=oidc`).
-3. **Ingestão Contínua:** pipeline automatizado para reindexar chunks via webhook/CI sempre que a política for alterada.
-
 ---
 
 <details>
