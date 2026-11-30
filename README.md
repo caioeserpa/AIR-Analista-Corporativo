@@ -23,8 +23,9 @@
 
 ---
 
-<!-- Descomente após adicionar o GIF ou vídeo de demonstração -->
-<!-- ![Demonstração do Assistente Corporativo](docs/demo.gif) -->
+<div align="center">
+  <img src="docs/demo.gif" alt="Demonstração do Assistente Corporativo Air Compass" width="100%" />
+</div>
 
 > [!NOTE]
 > A empresa e os **15 trechos de política** em [`chunks/`](chunks/) são fictícios, elaborados para fins educacionais. Preservei todos os textos originais intactos (sem re-chunking), utilizando o identificador e o título dos nomes dos arquivos como metadados estruturados.
